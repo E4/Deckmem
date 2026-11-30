@@ -1,0 +1,4 @@
+# /etc/sudoers.d/deckmem  (install with mode 0440, check with: visudo -cf /etc/sudoers.d/deckmem)
+# Allow the memserver service user to run scanmem as root without a password, and nothing else.
+Defaults:memserver !requiretty
+memserver ALL=(root) NOPASSWD: /usr/bin/scanmem

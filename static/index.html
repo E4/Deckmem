@@ -1,0 +1,771 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e1014">
+<meta name="color-scheme" content="dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Deckmem</title>
+<link rel="icon" href="data:,">
+<style>
+:root{
+  --bg:#0e1014;--panel:#171a21;--panel2:#20242d;--border:#2d323d;--text:#eef0f5;--muted:#9aa3b2;
+  --accent:#4f9dff;--accent2:#2a6fd6;--ok:#3ecf8e;--warn:#f5b041;--bad:#ff5d5d;--tap:48px;--r:12px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
+body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+[hidden]{display:none!important}
+button,input,select{font:inherit;color:inherit;min-height:var(--tap);border-radius:10px;border:1px solid var(--border);background:var(--panel2);padding:0 14px;max-width:100%}
+input,select{font-size:17px}
+button{cursor:pointer;font-weight:600;touch-action:manipulation;user-select:none;-webkit-user-select:none;transition:transform .06s,background .15s}
+button:active:not(:disabled){transform:scale(.96)}
+button:disabled{opacity:.4;cursor:default}
+button.primary{background:var(--accent2);border-color:var(--accent)}
+button.danger{border-color:#6b2a2a;color:#ffb3b3}
+button.ok{background:#1d5b40;border-color:var(--ok)}
+button.icon{min-width:var(--tap);padding:0;font-size:20px}
+button.small{min-height:40px;font-size:14px;padding:0 12px}
+button.big{min-height:56px;font-size:18px}
+button[aria-pressed="true"]{background:var(--accent2);border-color:var(--accent)}
+input:focus,select:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+.row{display:flex;gap:8px;align-items:center}
+.grow{flex:1;min-width:0}
+.full{width:100%}
+.mt{margin-top:10px}
+.ellipsis{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+h2{font-size:17px;margin:0}
+
+header{position:sticky;top:0;z-index:20;background:rgba(14,16,20,.97);border-bottom:1px solid var(--border);padding:calc(8px + env(safe-area-inset-top)) 10px 0}
+.sub{margin-top:6px;font-size:13px}
+.pid{padding:3px 10px;border-radius:999px;font-weight:700;font-size:12px;background:#2a2f3a;color:var(--muted);white-space:nowrap}
+.pid.on{background:#163b2b;color:var(--ok)}
+.pid.warn{background:#3d2f12;color:var(--warn)}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding:8px 0 10px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:0 0 auto;display:flex;align-items:center;gap:6px;padding:0 4px 0 14px;max-width:70vw}
+.tab .tname{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tab .tcount{font-size:12px;padding:1px 7px;border-radius:999px;background:rgba(255,255,255,.1)}
+.tab .tclose{min-height:36px;min-width:36px;border:0;background:transparent;padding:0;font-size:18px;color:var(--muted)}
+.tab.active{background:var(--accent2);border-color:var(--accent)}
+.tab.active .tclose{color:#fff}
+.tab.dead{opacity:.6;text-decoration:line-through}
+.tab.newtab{padding:0 16px;border-style:dashed;color:var(--accent)}
+
+main{padding:10px;max-width:720px;margin:0 auto}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:var(--r);padding:12px;margin-bottom:10px}
+.status{display:flex;align-items:center;gap:12px}
+.title{font-size:18px;font-weight:700}
+.badge{min-width:84px;text-align:center;padding:8px 12px;border-radius:12px;font-size:26px;font-weight:800;background:#2a2f3a;font-variant-numeric:tabular-nums}
+.badge small{display:block;font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.badge.zero{background:#3a1e1e;color:#ffb3b3}
+.badge.low{background:#163b2b;color:var(--ok)}
+.badge.high{background:#3d2f12;color:var(--warn)}
+.badge.busy{animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.5}}
+.lbl{min-width:44px;color:var(--muted);font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.grid .s3{grid-column:span 3;min-height:56px;font-size:17px}
+.grid .s2{grid-column:span 2;font-size:15px;padding:0 6px}
+.banner{padding:12px;border-radius:var(--r);margin-bottom:10px;display:flex;gap:10px;align-items:center}
+.banner.bad{background:#3a1e1e;border:1px solid #6b2a2a}
+.banner.warn{background:#3d2f12;border:1px solid #6b5220}
+.empty{text-align:center;padding:40px 16px;color:var(--muted)}
+.empty .big{margin-top:12px;width:100%;max-width:320px}
+
+.match{background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:10px;margin-top:8px}
+.match .head{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--muted)}
+.match .idx{font-weight:700;color:var(--text)}
+.match .addr{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.chip{font-size:11px;padding:2px 7px;border-radius:999px;background:#2f3542;color:#c9d1e0;white-space:nowrap}
+.match .val{font-size:22px;font-weight:700;margin:4px 0 8px;word-break:break-all;font-variant-numeric:tabular-nums}
+.match .row input{width:0}
+.star{min-width:var(--tap);padding:0;font-size:20px;color:var(--warn)}
+
+details.card>summary{list-style:none;cursor:pointer;min-height:40px;display:flex;align-items:center;font-weight:700}
+details.card>summary::-webkit-details-marker{display:none}
+details.card>summary::before{content:"▸";margin-right:8px;transition:transform .15s}
+details[open].card>summary::before{transform:rotate(90deg)}
+#log{background:#07080a;border:1px solid var(--border);border-radius:8px;padding:10px;margin:8px 0 0;max-height:45vh;overflow:auto;font-size:12.5px;line-height:1.45;white-space:pre-wrap;word-break:break-word}
+#log .c{color:var(--accent)}
+#log .e{color:var(--bad)}
+#log .t{color:var(--muted)}
+
+.cheat .title{font-size:17px}
+.cheat .meta{font-size:12.5px;color:var(--muted);margin-top:2px;word-break:break-all}
+.cheat .row input{width:0}
+
+nav.bottom{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;gap:8px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:rgba(14,16,20,.97);border-top:1px solid var(--border)}
+nav.bottom button{flex:1;min-height:52px;font-size:16px;background:transparent;border-color:transparent;color:var(--muted)}
+nav.bottom button.active{background:var(--panel2);border-color:var(--border);color:var(--text)}
+.count{font-size:12px;padding:1px 7px;border-radius:999px;background:#2f3542;margin-left:4px}
+
+.toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);opacity:0;pointer-events:none;z-index:50;background:#2b3140;border:1px solid var(--border);padding:12px 16px;border-radius:12px;max-width:92vw;font-weight:600;transition:all .2s;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.toast.bad{background:#4a1f1f;border-color:#7a2f2f}
+.toast.warn{background:#4a3a14;border-color:#7a5f20}
+.toast.ok{background:#17402e;border-color:#2b7a55}
+
+dialog{background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:16px;padding:16px;width:min(94vw,440px)}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+dialog h2{margin-bottom:12px}
+dialog label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
+dialog input,dialog select{width:100%}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chips button{min-height:40px;font-size:14px}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:rot .7s linear infinite;vertical-align:-2px}
+@keyframes rot{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<header>
+  <div class="row">
+    <select id="procSelect" class="grow" aria-label="Target process"><option value="">Loading processes…</option></select>
+    <button id="refreshBtn" class="icon" aria-label="Refresh processes and sessions">⟳</button>
+    <button id="allBtn" class="icon small" aria-pressed="false" aria-label="Show all processes" title="Show all processes">All</button>
+  </div>
+  <div class="row sub">
+    <span id="pidBadge" class="pid">Not attached</span>
+    <span id="procHint" class="muted grow ellipsis"></span>
+  </div>
+  <nav id="tabs" class="tabs" aria-label="Scan sessions"></nav>
+</header>
+
+<main>
+  <section id="scanView">
+    <div id="emptyState" class="empty">
+      <p>Pick your game in the list above, then start a scan.</p>
+      <button class="primary big" id="emptyNewBtn">+ New Scan</button>
+    </div>
+
+    <div id="sessionView" hidden>
+      <div id="deadBanner" class="banner bad" hidden>
+        <span class="grow">scanmem exited for this tab. The game may have closed.</span>
+        <button id="deadCloseBtn" class="small">Close tab</button>
+      </div>
+      <div id="targetBanner" class="banner warn" hidden>
+        <span class="grow">The target process is no longer running.</span>
+      </div>
+
+      <div class="card status">
+        <div class="grow">
+          <div id="sessTitle" class="title ellipsis"></div>
+          <div id="sessSub" class="muted small ellipsis"></div>
+        </div>
+        <div id="matchBadge" class="badge"><small>matches</small><span id="matchNum">–</span></div>
+      </div>
+
+      <div class="card">
+        <div class="row">
+          <label class="lbl" for="typeSelect">Type</label>
+          <select id="typeSelect" class="grow scanctl">
+            <option value="int">int (any width)</option>
+            <option value="int8">int8</option>
+            <option value="int16">int16</option>
+            <option value="int32">int32</option>
+            <option value="int64">int64</option>
+            <option value="float32">float (32-bit)</option>
+            <option value="float64">double (64-bit)</option>
+            <option value="number">number (int or float)</option>
+            <option value="string">string</option>
+          </select>
+        </div>
+        <div class="row mt">
+          <button id="negBtn" class="icon scanctl" aria-label="Toggle negative sign">±</button>
+          <input id="valueInput" class="grow scanctl" type="text" inputmode="decimal" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Value, e.g. 100 or 10..20">
+        </div>
+        <button id="exactBtn" class="primary big full mt scanctl">Exact Scan</button>
+        <div class="grid mt">
+          <button class="s3 scanctl" data-cmd=">">▲ Increased</button>
+          <button class="s3 scanctl" data-cmd="<">▼ Decreased</button>
+          <button class="s3 scanctl" data-cmd="!=">≠ Changed</button>
+          <button class="s3 scanctl" data-cmd="=">= Unchanged</button>
+          <button class="s2 scanctl" data-cmd="snapshot">📸 Snapshot</button>
+          <button class="s2 scanctl" data-cmd="update">⟳ Update</button>
+          <button class="s2 scanctl danger" data-cmd="reset" data-confirm="Reset all matches for this scan?">✕ Reset</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row">
+          <h2 class="grow">Results</h2>
+          <button id="listBtn" class="small scanctl">List</button>
+        </div>
+        <div id="resultsHint" class="muted small mt"></div>
+        <div id="results"></div>
+        <div class="row mt">
+          <input id="setAllInput" class="grow scanctl" type="text" inputmode="decimal" autocomplete="off" placeholder="Value for all matches">
+          <button id="setAllBtn" class="scanctl">Set All</button>
+        </div>
+      </div>
+
+      <details class="card" id="consoleBox">
+        <summary>Console</summary>
+        <pre id="log" class="mono"></pre>
+        <div class="row mt">
+          <input id="rawInput" class="grow mono" type="text" enterkeyhint="send" placeholder="raw scanmem command" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+          <button id="rawBtn" class="primary">Send</button>
+        </div>
+        <div class="row mt">
+          <button class="small" data-raw="help">help</button>
+          <button class="small" data-raw="lregions">regions</button>
+          <button class="small" data-raw="list">list</button>
+          <span class="grow"></span>
+          <button id="clearLogBtn" class="small">Clear</button>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <section id="cheatsView" hidden>
+    <div class="card row">
+      <h2 class="grow">Saved cheats</h2>
+      <button id="cheatScopeBtn" class="small" aria-pressed="true">This game</button>
+      <button id="addCheatBtn" class="small primary">+ Add</button>
+    </div>
+    <div id="cheatHint" class="muted small" style="padding:0 4px 8px"></div>
+    <div id="cheatList"></div>
+  </section>
+</main>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<nav class="bottom" aria-label="Views">
+  <button data-view="scan" class="active">🔍 Scan</button>
+  <button data-view="cheats">⭐ Cheats<span id="cheatCount" class="count" hidden></span></button>
+</nav>
+
+<dialog id="newDlg">
+  <form method="dialog" id="newForm">
+    <h2>New scan</h2>
+    <div id="newTarget" class="muted small"></div>
+    <label for="newName">Name</label>
+    <input id="newName" type="text" maxlength="40" autocomplete="off" placeholder="e.g. Health">
+    <div class="chips" id="nameChips"></div>
+    <div class="row mt">
+      <button value="cancel" formnovalidate class="grow">Cancel</button>
+      <button value="ok" class="primary grow" id="newOk">Start</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="cheatDlg">
+  <form method="dialog" id="cheatForm">
+    <h2 id="cheatDlgTitle">Save to cheats</h2>
+    <label for="cLabel">Label</label>
+    <input id="cLabel" type="text" maxlength="64" autocomplete="off" required>
+    <label for="cAddr">Address (hex)</label>
+    <input id="cAddr" class="mono" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" required>
+    <label for="cType">Write type</label>
+    <select id="cType">
+      <option>i8</option><option>i16</option><option selected>i32</option><option>i64</option>
+      <option>f32</option><option>f64</option><option>string</option><option>bytearray</option>
+    </select>
+    <label for="cValue">Value</label>
+    <input id="cValue" type="text" inputmode="decimal" autocomplete="off">
+    <label for="cProc">Game / process</label>
+    <input id="cProc" type="text" autocomplete="off">
+    <div class="row mt">
+      <button value="cancel" formnovalidate class="grow">Cancel</button>
+      <button value="ok" class="primary grow">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+"use strict";
+const AUTO_LIST_MAX = 50;
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+
+const state = {
+  procs: [],
+  showAll: false,
+  selectedPid: Number(localStorage.getItem("dm.pid")) || null,
+  sessions: [],
+  activeId: localStorage.getItem("dm.active") || null,
+  per: {},            // per-session client state: {log, list, busy}
+  cheats: [],
+  cheatScopeGame: true,
+  view: "scan",
+};
+
+// ---------- helpers ----------
+function h(tag, attrs, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k === "class") el.className = v;
+    else if (k === "text") el.textContent = v;
+    else if (k === "value") el.value = v;
+    else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else el.setAttribute(k, v === true ? "" : v);
+  }
+  for (const c of kids.flat()) if (c != null && c !== false) el.append(c instanceof Node ? c : String(c));
+  return el;
+}
+
+let toastTimer;
+function toast(msg, kind = "") {
+  const t = $("#toast");
+  t.textContent = msg;
+  t.className = "toast show " + kind;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => (t.className = "toast " + kind), kind === "bad" ? 4500 : 2600);
+}
+
+async function api(method, path, body) {
+  const opt = { method, headers: { Accept: "application/json" }, credentials: "same-origin" };
+  if (body !== undefined) {
+    opt.headers["Content-Type"] = "application/json";
+    opt.body = JSON.stringify(body);
+  }
+  let r;
+  try { r = await fetch(path, opt); }
+  catch (e) { const err = new Error("Network error – is Deckmem running?"); err.status = 0; throw err; }
+  let data = null;
+  if (r.status !== 204) { try { data = await r.json(); } catch { /* not JSON */ } }
+  if (!r.ok) {
+    const err = new Error((data && data.error) || `${r.status} ${r.statusText}`);
+    err.status = r.status; err.data = data;
+    throw err;
+  }
+  return data;
+}
+
+const per = (id) => (state.per[id] ||= { log: [], list: [], busy: false });
+const activeSession = () => state.sessions.find((s) => s.id === state.activeId) || null;
+const selectedProc = () => state.procs.find((p) => p.pid === state.selectedPid) || null;
+const hex = (a) => "0x" + String(a).replace(/^0x/i, "");
+
+function currentGameName() {
+  const p = selectedProc();
+  if (p) return p.name;
+  const s = activeSession();
+  return s ? s.process : "";
+}
+
+// ---------- processes ----------
+async function loadProcesses() {
+  try {
+    state.procs = await api("GET", "/api/processes" + (state.showAll ? "?all=1" : ""));
+  } catch (e) { toast("Processes: " + e.message, "bad"); return; }
+  if (!state.selectedPid || !state.procs.some((p) => p.pid === state.selectedPid)) {
+    const s = activeSession();
+    const game = state.procs.find((p) => p.isGame);
+    state.selectedPid = (s && state.procs.some((p) => p.pid === s.pid)) ? s.pid : (game ? game.pid : null);
+  }
+  renderProcSelect();
+}
+
+function renderProcSelect() {
+  const sel = $("#procSelect");
+  const games = state.procs.filter((p) => p.isGame);
+  const other = state.procs.filter((p) => !p.isGame);
+  const opt = (p) => h("option", { value: String(p.pid), selected: p.pid === state.selectedPid },
+    `${p.isGame ? "🎮 " : ""}${p.name} · ${p.pid} · ${p.rssMB >= 1024 ? (p.rssMB / 1024).toFixed(1) + " GB" : Math.round(p.rssMB) + " MB"}`);
+  const kids = [h("option", { value: "", selected: !state.selectedPid }, state.procs.length ? "— Select target process —" : "No processes found")];
+  if (games.length) kids.push(h("optgroup", { label: "Likely games" }, games.map(opt)));
+  if (other.length) kids.push(h("optgroup", { label: "Other processes" }, other.map(opt)));
+  sel.replaceChildren(...kids);
+  const p = selectedProc();
+  $("#procHint").textContent = p ? p.cmd : "";
+  localStorage.setItem("dm.pid", state.selectedPid || "");
+  renderCheats();
+}
+
+// ---------- sessions ----------
+async function loadSessions() {
+  try { state.sessions = await api("GET", "/api/sessions"); }
+  catch (e) { toast("Sessions: " + e.message, "bad"); return; }
+  if (!activeSession()) state.activeId = state.sessions.length ? state.sessions[state.sessions.length - 1].id : null;
+  renderAll();
+}
+
+function setActive(id) {
+  state.activeId = id;
+  localStorage.setItem("dm.active", id || "");
+  const s = activeSession();
+  if (s && state.procs.some((p) => p.pid === s.pid) && state.selectedPid !== s.pid) {
+    state.selectedPid = s.pid;
+    renderProcSelect();
+  }
+  renderAll();
+}
+
+function openNewScan() {
+  const p = selectedProc();
+  if (!p) { toast("Select a target process first", "warn"); $("#procSelect").focus(); return; }
+  $("#newTarget").textContent = `Target: ${p.name} (PID ${p.pid})`;
+  const used = new Set(state.sessions.map((s) => s.name));
+  const suggestions = ["Health", "Ammo", "Money", "Stamina", "Mana", "Lives", "XP"].filter((n) => !used.has(n));
+  $("#newName").value = suggestions[0] || `Scan ${state.sessions.length + 1}`;
+  $("#nameChips").replaceChildren(...suggestions.slice(0, 6).map((n) =>
+    h("button", { type: "button", onclick: () => { $("#newName").value = n; } }, n)));
+  $("#newDlg").showModal();
+}
+
+async function createSession(name) {
+  const p = selectedProc();
+  if (!p) return;
+  const btn = $("#emptyNewBtn");
+  btn.disabled = true;
+  toast(`Attaching to ${p.name}…`);
+  try {
+    const s = await api("POST", "/api/sessions", { pid: p.pid, name });
+    state.sessions.push(s);
+    per(s.id).log.push({ cmd: "(attach " + p.pid + ")", out: s.output || "", t: 0 });
+    setActive(s.id);
+    toast(`Attached to ${p.name}`, "ok");
+    $("#valueInput").focus();
+  } catch (e) {
+    const out = e.data && e.data.output ? "\n" + e.data.output.split("\n").slice(-3).join("\n") : "";
+    toast(e.message + out, "bad");
+  } finally { btn.disabled = false; }
+}
+
+async function closeSession(id) {
+  const s = state.sessions.find((x) => x.id === id);
+  if (!s || !confirm(`Close scan "${s.name}"?`)) return;
+  try { await api("DELETE", "/api/sessions/" + encodeURIComponent(id)); }
+  catch (e) { if (e.status !== 404) { toast(e.message, "bad"); return; } }
+  state.sessions = state.sessions.filter((x) => x.id !== id);
+  delete state.per[id];
+  if (state.activeId === id) setActive(state.sessions.length ? state.sessions[state.sessions.length - 1].id : null);
+  else renderAll();
+}
+
+// ---------- commands ----------
+async function runCmd(cmd, opts = {}) {
+  const s = activeSession();
+  if (!s) { toast("No active scan", "warn"); return null; }
+  const st = per(s.id);
+  if (st.busy) { toast("Still working…", "warn"); return null; }
+  st.busy = true;
+  renderScan();
+  let res;
+  try {
+    res = await api("POST", `/api/sessions/${encodeURIComponent(s.id)}/cmd`, { command: cmd });
+  } catch (e) {
+    res = Object.assign({ command: cmd }, e.data || {}, { error: e.message });
+    if (e.status === 404) { state.sessions = state.sessions.filter((x) => x.id !== s.id); }
+    if (e.status === 410 || (e.data && e.data.alive === false)) s.alive = false;
+  } finally {
+    st.busy = false;
+  }
+  st.log.push({ cmd, out: res.output || "", err: res.error, t: res.durationMs });
+  if (st.log.length > 300) st.log.splice(0, st.log.length - 300);
+  if (typeof res.matches === "number" && res.matches >= 0) s.matches = res.matches;
+  const dt = /^option\s+scan_data_type\s+(\S+)$/i.exec(cmd);
+  if (dt && !res.error && !(res.errors && res.errors.length)) s.dataType = dt[1].toLowerCase();
+  if (Array.isArray(res.parsedList)) st.list = res.parsedList;
+
+  if (res.error) toast(res.error, "bad");
+  else if (res.errors && res.errors.length) toast(res.errors[0], "warn");
+  else if (!opts.quiet && !/^list\b/i.test(cmd)) toast(`${s.matches} match${s.matches === 1 ? "" : "es"}${res.durationMs > 800 ? ` · ${(res.durationMs / 1000).toFixed(1)}s` : ""}`);
+
+  renderAll();
+  if (!opts.noAutoList && !/^list\b/i.test(cmd) && !res.error && s.alive !== false) {
+    if (s.matches > 0 && s.matches <= AUTO_LIST_MAX) await runCmd("list", { noAutoList: true, quiet: true });
+    else { st.list = []; renderScan(); }
+  }
+  return res;
+}
+
+function exactScan() {
+  const s = activeSession();
+  const v = $("#valueInput").value.trim();
+  if (!v) { toast("Enter a value first", "warn"); $("#valueInput").focus(); return; }
+  runCmd(s && s.dataType === "string" ? `" ${v}` : v);
+}
+
+// ---------- cheats ----------
+async function loadCheats() {
+  try { state.cheats = await api("GET", "/api/cheats"); }
+  catch (e) { toast("Cheats: " + e.message, "bad"); return; }
+  renderCheats();
+}
+
+function guessWriteType(entryType, dataType) {
+  const byDT = { int8: "i8", int16: "i16", int32: "i32", int64: "i64", float32: "f32", float64: "f64", float: "f32", string: "string", bytearray: "bytearray" };
+  if (byDT[dataType]) return byDT[dataType];
+  const t = (entryType || "").toUpperCase().split(/\s+/);
+  for (const [flag, w] of [["I32", "i32"], ["F32", "f32"], ["F64", "f64"], ["I64", "i64"], ["I16", "i16"], ["I8", "i8"], ["S", "string"]]) if (t.includes(flag)) return w;
+  return "i32";
+}
+
+let cheatEditing = null;
+function openCheatDialog(prefill) {
+  cheatEditing = prefill.id || null;
+  $("#cheatDlgTitle").textContent = prefill.id ? "Edit cheat" : prefill.address ? "Save to cheats" : "Add address";
+  $("#cLabel").value = prefill.label || "";
+  $("#cAddr").value = prefill.address ? hex(prefill.address) : "";
+  $("#cType").value = prefill.type || "i32";
+  $("#cValue").value = prefill.lastValue || "";
+  $("#cProc").value = prefill.process || currentGameName() || "";
+  $("#cheatDlg").showModal();
+}
+
+async function saveCheatFromDialog() {
+  const body = {
+    id: cheatEditing || undefined,
+    label: $("#cLabel").value.trim(),
+    address: $("#cAddr").value.trim(),
+    type: $("#cType").value,
+    lastValue: $("#cValue").value.trim(),
+    process: $("#cProc").value.trim(),
+  };
+  try {
+    await api("POST", "/api/cheats", body);
+    toast(`Saved “${body.label}”`, "ok");
+    await loadCheats();
+  } catch (e) { toast(e.message, "bad"); }
+}
+
+async function writeCheat(c, value, btn) {
+  const pid = state.selectedPid || (activeSession() && activeSession().pid);
+  if (!pid) { toast("Select the running game first", "warn"); return; }
+  btn.disabled = true;
+  const old = btn.textContent;
+  btn.replaceChildren(h("span", { class: "spin" }));
+  try {
+    const r = await api("POST", `/api/cheats/${encodeURIComponent(c.id)}/write`, { pid, value });
+    c.lastValue = r.value;
+    toast(`${c.label} = ${r.value}`, "ok");
+  } catch (e) { toast(e.message, "bad"); }
+  finally { btn.disabled = false; btn.textContent = old; }
+}
+
+async function deleteCheat(c) {
+  if (!confirm(`Delete “${c.label}”?`)) return;
+  try { await api("DELETE", "/api/cheats/" + encodeURIComponent(c.id)); await loadCheats(); }
+  catch (e) { toast(e.message, "bad"); }
+}
+
+// ---------- rendering ----------
+function renderAll() { renderTabs(); renderHeader(); renderScan(); renderLog(); }
+
+function renderHeader() {
+  const s = activeSession();
+  const b = $("#pidBadge");
+  if (!s) { b.className = "pid"; b.textContent = "Not attached"; return; }
+  if (s.alive === false) { b.className = "pid warn"; b.textContent = `PID ${s.pid} · detached`; return; }
+  b.className = s.targetAlive === false ? "pid warn" : "pid on";
+  b.textContent = `● PID ${s.pid} · ${s.process || "?"}`;
+}
+
+function renderTabs() {
+  const tabs = state.sessions.map((s) =>
+    h("button", {
+      class: "tab" + (s.id === state.activeId ? " active" : "") + (s.alive === false ? " dead" : ""),
+      onclick: () => setActive(s.id), "aria-selected": s.id === state.activeId ? "true" : "false", role: "tab",
+    },
+      h("span", { class: "tname" }, s.name),
+      h("span", { class: "tcount" }, s.matches >= 0 ? String(s.matches) : "–"),
+      h("span", { class: "tclose", role: "button", "aria-label": "Close " + s.name,
+        onclick: (ev) => { ev.stopPropagation(); closeSession(s.id); } }, "×")));
+  tabs.push(h("button", { class: "tab newtab", onclick: openNewScan }, "+ New Scan"));
+  $("#tabs").replaceChildren(...tabs);
+  const act = $("#tabs .tab.active");
+  if (act) act.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
+
+function renderScan() {
+  const s = activeSession();
+  $("#emptyState").hidden = !!s;
+  $("#sessionView").hidden = !s;
+  if (!s) return;
+  const st = per(s.id);
+  const dead = s.alive === false;
+  $("#deadBanner").hidden = !dead;
+  $("#targetBanner").hidden = dead || s.targetAlive !== false;
+  $("#sessTitle").textContent = s.name;
+  $("#sessSub").textContent = `${s.process || "?"} · PID ${s.pid} · ${s.dataType || "int"}`;
+
+  const badge = $("#matchBadge");
+  const m = s.matches;
+  $("#matchNum").replaceChildren(st.busy ? h("span", { class: "spin" }) : document.createTextNode(m >= 0 ? m.toLocaleString() : "–"));
+  badge.className = "badge" + (st.busy ? " busy" : m === 0 ? " zero" : m > 0 && m <= AUTO_LIST_MAX ? " low" : m > AUTO_LIST_MAX ? " high" : "");
+
+  $$(".scanctl").forEach((el) => (el.disabled = st.busy || dead));
+  $("#rawBtn").disabled = st.busy || dead;
+
+  const ts = $("#typeSelect");
+  if (document.activeElement !== ts) ts.value = s.dataType || "int";
+  const vi = $("#valueInput");
+  const isStr = (s.dataType === "string");
+  vi.inputMode = isStr ? "text" : "decimal";
+  vi.placeholder = isStr ? "Text to search for" : "Value, e.g. 100 or 10..20";
+  $("#negBtn").hidden = isStr;
+
+  // results
+  const hint = $("#resultsHint");
+  if (m === 0) hint.textContent = "No matches. Reset and try again.";
+  else if (m > AUTO_LIST_MAX) hint.textContent = `${m.toLocaleString()} matches – keep narrowing (list appears at ≤ ${AUTO_LIST_MAX}).`;
+  else if (m > 0) hint.textContent = st.list.length ? "Tap Set to change a value, ★ to save it." : "";
+  else hint.textContent = "Start with an Exact Scan of the current in-game value, or Snapshot for unknown values.";
+
+  const list = m > 0 ? st.list : [];
+  $("#results").replaceChildren(...list.map((e) => renderMatch(s, e, st.busy || dead)));
+}
+
+function renderMatch(s, e, disabled) {
+  const input = h("input", { type: "text", inputmode: s.dataType === "string" ? "text" : "decimal", autocomplete: "off", placeholder: "New value", "aria-label": `New value for match ${e.index}` });
+  const set = () => {
+    const v = input.value.trim();
+    if (!v) { toast("Enter a value", "warn"); input.focus(); return; }
+    runCmd(`set ${e.index}=${v}`);
+  };
+  input.addEventListener("keydown", (ev) => { if (ev.key === "Enter") set(); });
+  return h("div", { class: "match" },
+    h("div", { class: "head" },
+      h("span", { class: "idx" }, "#" + e.index),
+      h("span", { class: "addr mono" }, hex(e.address)),
+      e.region ? h("span", { class: "chip" }, e.region) : null,
+      h("span", { class: "chip" }, e.type || "?")),
+    h("div", { class: "val" }, e.value),
+    h("div", { class: "row" },
+      input,
+      h("button", { class: "primary", disabled, onclick: set }, "Set"),
+      h("button", { class: "star", "aria-label": "Save to cheats", onclick: () => openCheatDialog({
+        label: s.name, address: e.address, type: guessWriteType(e.type, s.dataType), lastValue: e.value, process: s.process,
+      }) }, "★")));
+}
+
+function renderLog() {
+  const s = activeSession();
+  const pre = $("#log");
+  if (!s) { pre.replaceChildren(); return; }
+  const nodes = [];
+  for (const e of per(s.id).log) {
+    nodes.push(h("span", { class: "c" }, "> " + e.cmd), e.t ? h("span", { class: "t" }, `  (${e.t} ms)`) : null, "\n");
+    if (e.out) nodes.push(e.out + "\n");
+    if (e.err) nodes.push(h("span", { class: "e" }, "! " + e.err + "\n"));
+  }
+  pre.replaceChildren(...nodes.filter(Boolean));
+  pre.scrollTop = pre.scrollHeight;
+}
+
+function renderCheats() {
+  const count = $("#cheatCount");
+  count.hidden = !state.cheats.length;
+  count.textContent = state.cheats.length;
+  const game = currentGameName();
+  const scope = $("#cheatScopeBtn");
+  scope.setAttribute("aria-pressed", state.cheatScopeGame ? "true" : "false");
+  scope.textContent = state.cheatScopeGame ? "This game" : "All games";
+  const list = state.cheatScopeGame && game
+    ? state.cheats.filter((c) => c.process.toLowerCase() === game.toLowerCase())
+    : state.cheats;
+  const target = selectedProc();
+  $("#cheatHint").textContent = target
+    ? `Writes go to ${target.name} (PID ${target.pid}). Addresses may change after a game restart.`
+    : "Select the running game at the top to enable writes.";
+  if (!list.length) {
+    $("#cheatList").replaceChildren(h("div", { class: "empty" },
+      state.cheats.length ? `No cheats saved for ${game || "this game"}.` : "No saved cheats yet. Tap ★ on a scan result to save one."));
+    return;
+  }
+  $("#cheatList").replaceChildren(...list.map((c) => {
+    const input = h("input", { type: "text", inputmode: c.type === "string" ? "text" : "decimal", value: c.lastValue || "", autocomplete: "off", "aria-label": "Value for " + c.label });
+    const btn = h("button", { class: "ok big", onclick: () => writeCheat(c, input.value.trim(), btn) }, "Write");
+    input.addEventListener("keydown", (ev) => { if (ev.key === "Enter") btn.click(); });
+    return h("div", { class: "card cheat" },
+      h("div", { class: "row" },
+        h("div", { class: "grow" },
+          h("div", { class: "title ellipsis" }, c.label),
+          h("div", { class: "meta mono" }, `${hex(c.address)} · ${c.type} · ${c.process}`)),
+        h("button", { class: "small", "aria-label": "Edit " + c.label, onclick: () => openCheatDialog(c) }, "✎"),
+        h("button", { class: "small danger", "aria-label": "Delete " + c.label, onclick: () => deleteCheat(c) }, "🗑")),
+      h("div", { class: "row mt" }, input, btn));
+  }));
+}
+
+function setView(v) {
+  state.view = v;
+  $("#scanView").hidden = v !== "scan";
+  $("#cheatsView").hidden = v !== "cheats";
+  $$("nav.bottom button").forEach((b) => b.classList.toggle("active", b.dataset.view === v));
+  if (v === "cheats") loadCheats();
+  window.scrollTo({ top: 0 });
+}
+
+// ---------- events ----------
+$("#procSelect").addEventListener("change", (e) => {
+  state.selectedPid = Number(e.target.value) || null;
+  renderProcSelect();
+});
+$("#refreshBtn").addEventListener("click", async (e) => {
+  e.currentTarget.disabled = true;
+  await Promise.all([loadProcesses(), loadSessions(), loadCheats()]);
+  e.currentTarget.disabled = false;
+});
+$("#allBtn").addEventListener("click", (e) => {
+  state.showAll = !state.showAll;
+  e.currentTarget.setAttribute("aria-pressed", String(state.showAll));
+  loadProcesses();
+});
+$("#emptyNewBtn").addEventListener("click", openNewScan);
+$("#newDlg").addEventListener("close", () => {
+  if ($("#newDlg").returnValue === "ok") createSession($("#newName").value.trim());
+});
+$("#cheatDlg").addEventListener("close", () => {
+  if ($("#cheatDlg").returnValue === "ok") saveCheatFromDialog();
+});
+$("#deadCloseBtn").addEventListener("click", () => state.activeId && closeSession(state.activeId));
+
+$("#typeSelect").addEventListener("change", (e) => runCmd(`option scan_data_type ${e.target.value}`, { quiet: true, noAutoList: true }));
+$("#negBtn").addEventListener("click", () => {
+  const vi = $("#valueInput");
+  vi.value = vi.value.startsWith("-") ? vi.value.slice(1) : "-" + vi.value;
+  vi.focus();
+});
+$("#valueInput").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); exactScan(); } });
+$("#exactBtn").addEventListener("click", exactScan);
+$$("[data-cmd]").forEach((b) => b.addEventListener("click", () => {
+  if (b.dataset.confirm && !confirm(b.dataset.confirm)) return;
+  runCmd(b.dataset.cmd);
+}));
+$("#listBtn").addEventListener("click", () => {
+  const s = activeSession();
+  if (s && s.matches > 500 && !confirm(`List all ${s.matches} matches? This can be slow.`)) return;
+  runCmd("list", { noAutoList: true, quiet: true });
+});
+$("#setAllBtn").addEventListener("click", () => {
+  const s = activeSession();
+  const v = $("#setAllInput").value.trim();
+  if (!v) { toast("Enter a value", "warn"); return; }
+  if (s && s.matches > 10 && !confirm(`Write ${v} to all ${s.matches} matches? This may crash the game.`)) return;
+  runCmd(`set ${v}`);
+});
+const sendRaw = () => {
+  const v = $("#rawInput").value.trim();
+  if (!v) return;
+  runCmd(v, { quiet: true }).then((r) => { if (r && !r.error) $("#rawInput").value = ""; });
+};
+$("#rawBtn").addEventListener("click", sendRaw);
+$("#rawInput").addEventListener("keydown", (e) => { if (e.key === "Enter") sendRaw(); });
+$$("[data-raw]").forEach((b) => b.addEventListener("click", () => runCmd(b.dataset.raw, { quiet: true, noAutoList: true })));
+$("#clearLogBtn").addEventListener("click", () => { const s = activeSession(); if (s) { per(s.id).log = []; renderLog(); } });
+
+$("#cheatScopeBtn").addEventListener("click", () => { state.cheatScopeGame = !state.cheatScopeGame; renderCheats(); });
+$("#addCheatBtn").addEventListener("click", () => openCheatDialog({}));
+$$("nav.bottom button").forEach((b) => b.addEventListener("click", () => setView(b.dataset.view)));
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") loadSessions();
+});
+
+// ---------- boot ----------
+(async () => {
+  await loadSessions();
+  await Promise.all([loadProcesses(), loadCheats()]);
+  renderAll();
+})();
+</script>
+</body>
+</html>

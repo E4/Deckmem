@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # --- Configuration ---
-REPO_URL="https://github.com/user/mem.git"
+REPO_URL="https://github.com/E4/Deckmem"
 SERVICE_NAME="memserver"
 SERVICE_USER="memserver"
 INSTALL_DIR="/var/lib/${SERVICE_NAME}"

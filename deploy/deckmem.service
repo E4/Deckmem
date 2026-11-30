@@ -1,0 +1,25 @@
+[Unit]
+Description=Deckmem - scanmem web UI
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=memserver
+Group=memserver
+WorkingDirectory=/var/lib/deckmem
+ExecStart=/var/lib/deckmem/deckmem
+# Optional overrides, e.g. DECKMEM_USER=deck / DECKMEM_PASS=... / DECKMEM_LISTEN=:8443
+EnvironmentFile=-/etc/deckmem.env
+Restart=on-failure
+RestartSec=3
+# SIGTERM goes to deckmem first so it can close scanmem cleanly; leftovers get SIGKILL.
+KillMode=mixed
+TimeoutStopSec=15
+# NoNewPrivileges must stay off: deckmem needs sudo for /usr/bin/scanmem.
+PrivateTmp=true
+ProtectSystem=full
+ReadWritePaths=/var/lib/deckmem
+
+[Install]
+WantedBy=multi-user.target
