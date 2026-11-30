@@ -250,7 +250,7 @@ func printBanner(cfg *Config, ci *certInfo) {
 	fmt.Printf("Login user: %s\n", cfg.User)
 	switch {
 	case cfg.PassGenerated:
-		fmt.Printf("Login password (generated, saved to %s): %s\n", cfg.PassFile, cfg.Pass)
+		fmt.Printf("Login password: generated and saved to %s\n", cfg.PassFile)
 	case cfg.PassFromFile:
 		fmt.Printf("Login password: stored in %s\n", cfg.PassFile)
 	default:

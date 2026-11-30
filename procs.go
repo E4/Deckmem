@@ -163,9 +163,21 @@ func classify(name, comm, cmd string) (isGame, hidden bool) {
 	return false, false
 }
 
-// listProcesses enumerates /proc. Unless all is true, kernel threads, system
-// daemons and launcher tooling are hidden. Likely games are listed first.
-func listProcesses(all bool) ([]ProcInfo, error) {
+// isGamePID reports whether pid exists and is classified as a game process.
+func isGamePID(pid int) bool {
+	args := readArgs(pid)
+	if len(args) == 0 {
+		return false
+	}
+	comm := readTrim(fmt.Sprintf("/proc/%d/comm", pid))
+	name := displayName(comm, args)
+	isGame, _ := classify(name, comm, strings.Join(args, " "))
+	return isGame
+}
+
+// listProcesses enumerates /proc and returns only likely game processes,
+// sorted by resident memory descending (capped at 80).
+func listProcesses() ([]ProcInfo, error) {
 	entries, err := os.ReadDir("/proc")
 	if err != nil {
 		return nil, fmt.Errorf("read /proc: %w", err)
@@ -188,7 +200,7 @@ func listProcesses(all bool) ([]ProcInfo, error) {
 		name := displayName(comm, args)
 		cmd := strings.Join(args, " ")
 		isGame, hidden := classify(name, comm, cmd)
-		if hidden && !all {
+		if !isGame || hidden {
 			continue
 		}
 		var rssKB uint64
@@ -207,12 +219,9 @@ func listProcesses(all bool) ([]ProcInfo, error) {
 		out = append(out, p)
 	}
 	sort.SliceStable(out, func(i, j int) bool {
-		if out[i].IsGame != out[j].IsGame {
-			return out[i].IsGame
-		}
 		return out[i].rssKB > out[j].rssKB
 	})
-	if !all && len(out) > 80 {
+	if len(out) > 80 {
 		out = out[:80]
 	}
 	return out, nil

@@ -26,6 +26,7 @@ func fakeScanmem() {
 	fmt.Println("scanmem version 0.17-fake")
 	fmt.Fprintln(os.Stderr, "info: maps file located at /proc/1/maps opened.")
 	n := 0
+	valOffset := 0
 	in := bufio.NewScanner(os.Stdin)
 	for {
 		fmt.Printf("%d> ", n)
@@ -39,9 +40,12 @@ func fakeScanmem() {
 		case line == "snapshot":
 			n = 1000
 			fmt.Println("info: we currently have 1000 matches.")
+		case line == "update":
+			valOffset++
+			fmt.Printf("info: we currently have %d matches.\n", n)
 		case line == "list":
 			for i := 0; i < min(n, 3); i++ {
-				fmt.Printf("[%2d] %16x, %2d + %12x, %5s, %d, [I32 I16 ]\n", i, 0x55d6c0f4a010+i*4, 0, 0x12a010+i*4, "heap", 100+i)
+				fmt.Printf("[%2d] %16x, %2d + %12x, %5s, %d, [I32 I16 ]\n", i, 0x55d6c0f4a010+i*4, 0, 0x12a010+i*4, "heap", 100+i+valOffset)
 			}
 		case line == "sleep":
 			time.Sleep(2 * time.Second)
@@ -92,6 +96,15 @@ func TestSessionLifecycle(t *testing.T) {
 	}
 	if e := r.ParsedList[1]; e.Index != 1 || e.Address != "55d6c0f4a014" || e.Value != "101" || e.Type != "I32 I16" || e.Region != "heap" {
 		t.Fatalf("bad entry: %+v", e)
+	}
+	if _, err = s.Exec(ctx, "update", time.Second); err != nil {
+		t.Fatalf("update: %v", err)
+	}
+	if r, err = s.Exec(ctx, "list", time.Second); err != nil || len(r.ParsedList) != 3 || r.ParsedList[1].Value != "102" {
+		t.Fatalf("list after update: %v %+v", err, r)
+	}
+	if isGamePID(os.Getpid()) {
+		t.Fatal("test process should not classify as a game")
 	}
 	if r, err = s.Exec(ctx, "bogus", time.Second); err != nil || len(r.Errors) != 1 {
 		t.Fatalf("bogus: %v %+v", err, r)

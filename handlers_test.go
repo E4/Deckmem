@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -9,7 +10,7 @@ import (
 	"testing"
 )
 
-func newTestApp(t *testing.T) http.Handler {
+func newTestAppWithAllow(t *testing.T, allow func(int) bool) http.Handler {
 	t.Helper()
 	cfg := testConfig(t)
 	cfg.User, cfg.Pass = "deck", "secret"
@@ -19,11 +20,15 @@ func newTestApp(t *testing.T) http.Handler {
 	}
 	mgr := NewManager(cfg)
 	t.Cleanup(mgr.CloseAll)
-	h, err := (&App{cfg: cfg, mgr: mgr, cheats: cs}).routes()
+	h, err := (&App{cfg: cfg, mgr: mgr, cheats: cs, pidAllowed: allow}).routes()
 	if err != nil {
 		t.Fatal(err)
 	}
 	return h
+}
+
+func newTestApp(t *testing.T) http.Handler {
+	return newTestAppWithAllow(t, func(int) bool { return true })
 }
 
 func do(t *testing.T, h http.Handler, method, path, body string, mod func(*http.Request)) *httptest.ResponseRecorder {
@@ -86,6 +91,39 @@ func TestHTTPRoutes(t *testing.T) {
 	}
 	if rec := do(t, h, "DELETE", "/api/sessions/"+id, "", nil); rec.Code != 404 {
 		t.Fatalf("delete again: %d", rec.Code)
+	}
+}
+
+func TestGameOnlyEnforcement(t *testing.T) {
+	h := newTestAppWithAllow(t, nil)
+
+	rec := do(t, h, "POST", "/api/sessions", `{"pid":`+itoa(os.Getpid())+`,"name":"HP"}`, nil)
+	if rec.Code != 403 {
+		t.Fatalf("expected 403 for non-game session, got %d %s", rec.Code, rec.Body)
+	}
+
+	save := do(t, h, "POST", "/api/cheats", `{"label":"HP","address":"0x10","type":"i32","process":"g"}`, nil)
+	if save.Code != 200 {
+		t.Fatalf("save cheat: %d %s", save.Code, save.Body)
+	}
+	cid := between(save.Body.String(), `"id":"`, `"`)
+	wrec := do(t, h, "POST", "/api/cheats/"+cid+"/write", `{"pid":`+itoa(os.Getpid())+`,"value":"99"}`, nil)
+	if wrec.Code != 403 {
+		t.Fatalf("expected 403 for non-game cheat write, got %d %s", wrec.Code, wrec.Body)
+	}
+
+	prec := do(t, h, "GET", "/api/processes?all=1", "", nil)
+	if prec.Code != 200 {
+		t.Fatalf("processes: %d %s", prec.Code, prec.Body)
+	}
+	var procs []ProcInfo
+	if err := json.Unmarshal(prec.Body.Bytes(), &procs); err != nil {
+		t.Fatalf("decode processes: %v", err)
+	}
+	for _, p := range procs {
+		if !p.IsGame {
+			t.Fatalf("non-game process returned: %+v", p)
+		}
 	}
 }
 

@@ -48,7 +48,7 @@ You can cross-compile from any OS. For example, from Windows or WSL: `GOOS=linux
 | `-password-file` | `DECKMEM_PASS_FILE` | `deckmem.pass` | where a generated password is stored |
 | – | `DECKMEM_USER` / `DECKMEM_PASS` | `deck` / generated | Basic Auth credentials |
 
-If `DECKMEM_PASS` is not set, Deckmem generates a random 20-character password on first boot, prints it to stdout and saves it with mode 0600 to `deckmem.pass`. Later starts reuse that file. Under systemd, read it with `journalctl -u deckmem` or `cat /var/lib/deckmem/deckmem.pass`.
+If `DECKMEM_PASS` is not set, Deckmem generates a random 20-character password on first boot, saves it with mode 0600 to `deckmem.pass`, and logs the filename (not the password itself). Later starts reuse that file. Under systemd, read it with `sudo cat /var/lib/deckmem/deckmem.pass`.
 
 ## Install on the Steam Deck
 
@@ -76,7 +76,7 @@ echo 'DECKMEM_PASS=choose-something-long' | sudo tee /etc/deckmem.env && sudo ch
 
 sudo systemctl daemon-reload
 sudo systemctl enable --now deckmem
-journalctl -u deckmem -f        # shows URLs, cert fingerprint and the generated password
+journalctl -u deckmem -f        # shows URLs, cert fingerprint and password file path
 ```
 
 On your phone, open `https://<deck-ip>:8443/`. The browser will warn about the self-signed certificate. Check that the SHA-256 fingerprint matches the one in the log, then accept it. If the Deck's IP changes, delete `cert.pem` and `key.pem` and restart to regenerate them with the new SANs.
@@ -85,10 +85,10 @@ On your phone, open `https://<deck-ip>:8443/`. The browser will warn about the s
 
 ## Using it
 
-1. Pick the game in the top dropdown. Likely games are marked 🎮 and listed first: Proton `.exe` processes and binaries under `steamapps/common`. Tap **All** to see every process.
+1. Pick the game in the top dropdown. Only likely games are shown (Proton `.exe` processes and binaries under `steamapps/common`), and non-game processes cannot be attached.
 2. Tap **+ New Scan** and name it, e.g. "Health". Each tab is an independent `scanmem` process, so "Health" and "Ammo" can be narrowed separately.
 3. Pick the data type, enter the value you see in the game and tap **Exact Scan**. Change the value in the game and scan again. For unknown values, use **Snapshot** and then **Increased**, **Decreased**, **Changed** or **Unchanged**.
-4. Once there are 50 matches or fewer, they show up as cards. **Set** writes `set <idx>=<val>`, and ★ saves the address to the cheat table.
+4. Once there are 50 matches or fewer, they show up as cards. **Set** writes `set <idx>=<val>`, **⟳** refreshes a single result (or **⟳ Refresh** in the Results header refreshes all listed values) via `update` + `list`, and ★ saves the address to the cheat table.
 5. On the **Cheats** tab, one tap re-writes saved addresses through `write <type> <addr> <value>`. Addresses usually change when the game restarts (ASLR, heap layout), so expect to re-scan after a restart.
 6. **Console** shows the raw scanmem output and accepts any command.
 
@@ -109,7 +109,7 @@ All endpoints need Basic Auth. POST bodies must be `application/json`.
 
 | Method | Path | Body / notes |
 |---|---|---|
-| GET | `/api/processes[?all=1]` | `[{pid,name,cmd,memPercent,rssMB,isGame}]` |
+| GET | `/api/processes` | `[{pid,name,cmd,memPercent,rssMB,isGame}]` (likely games only) |
 | POST | `/api/sessions` | `{"pid":123,"name":"Health"}` → `{id,pid,name,process,matches,dataType,alive,output,…}` |
 | GET | `/api/sessions` | list of sessions with match counts |
 | DELETE | `/api/sessions/{id}` | kills that scanmem child |

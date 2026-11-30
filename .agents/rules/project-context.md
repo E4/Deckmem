@@ -20,7 +20,7 @@ Hard constraints (from the original spec; do not break them):
 | `main.go` | `Config` struct with flags + env (`envOr/envBool/envInt/envDuration`); `loadConfig`; `loadOrCreatePassword` (generated password persisted to `deckmem.pass`, 0600); `main()` (cert → cheat store → manager → `App.routes()` → `http.Server` with timeouts → `signal.NotifyContext` for SIGINT/SIGTERM → `mgr.CloseAll()` then `srv.Shutdown`); `printBanner`; `handshakeNoiseFilter` (drops "TLS handshake error" log spam); `//go:embed static` → `staticFiles`; `var version`, which can be overridden via `-ldflags -X main.version=...`. |
 | `tls.go` | `ensureCert` (load if both files exist, error if only one exists, else `generateCert`); `generateCert` (RSA 2048, 10-year validity, SANs: localhost, hostname, hostname.local, 127.0.0.1, LAN IPv4s); `lanIPv4s()`; `fingerprint()` (SHA-256); `writeFileAtomic` (temp file + rename; used everywhere files are written). |
 | `scanmem.go` | Core engine. `ScanSession` (one persistent scanmem child process); `startSession`; `buildArgv` (`[stdbuf -oL -eL] [sudo -n] <scanmem> -p <pid>`); `readLoop`; `readUntilPrompt`; `cleanOutput`; `makeResult`; `Exec`; `Close`; `Info`. `Manager` (`Create`, `StartEphemeral`, `Get`, `FindByPID`, `List`, `Remove`, `CloseAll`). `acquirePID` (global per-PID lock registry `pidLocks`). `sanitizeCommand` + `blockedCommands`. `parseList` + `listRe`. Types: `Result`, `ListEntry`, `SessionInfo`. Errors: `ErrSessionDead`, `ErrTimeout`, `ErrBusy`, `ErrTooMany`, `ErrShutdown`. |
-| `procs.go` | `/proc` scanning: `listProcesses(all)`, `classify` (game/hidden heuristics), `displayName` (prefers the Wine `.exe` basename from argv[0] because `comm` is truncated to 15 chars), `processName`, `pidExists`. Tunable lists: `systemNames`, `systemPrefixes`, `wineHelpers`, `launcherMarkers`. |
+| `procs.go` | `/proc` scanning: `listProcesses()` (games only), `isGamePID(pid)`, `classify` (game/hidden heuristics), `displayName` (prefers the Wine `.exe` basename from argv[0] because `comm` is truncated to 15 chars), `processName`, `pidExists`. Tunable lists: `systemNames`, `systemPrefixes`, `wineHelpers`, `launcherMarkers`. |
 | `cheats.go` | `CheatStore` (mutex-guarded, JSON on disk) with `List/Get/Upsert/Delete/SetLastValue`; on-disk format `cheatFile{version, games: map[process][]Cheat}`; `validWriteTypes` (i8, i16, i32, i64, f32, f64, bytearray, string); `normalizeAddress` (lowercase hex, no `0x`, leading zeros stripped); `validateValue`. |
 | `handlers.go` | `App{cfg, mgr, cheats}`; `routes()` (Go 1.22 `ServeMux` method patterns); middleware chain `securityHeaders(basicAuth(sameOrigin(mux)))`; JSON helpers `writeJSON/writeError/decodeJSON` (64 KB limit); `statusFor(err)` maps engine errors to HTTP codes; every API handler. |
 | `static/index.html` | The **entire frontend** (CSS in `<style>`, JS in `<script>`). See "Frontend" below. |
@@ -56,9 +56,9 @@ Runtime files written to the working directory (all in `.gitignore`): `cert.pem`
 
 | Route | Handler | Notes |
 |---|---|---|
-| `GET /api/processes[?all=1]` | `handleProcesses` | `[]ProcInfo{pid,name,cmd,memPercent,rssMB,isGame}`; games first, max 80 unless `all` |
+| `GET /api/processes` | `handleProcesses` | `[]ProcInfo{pid,name,cmd,memPercent,rssMB,isGame}`; games only (`isGame && !hidden`), max 80 |
 | `GET /api/sessions` | `handleListSessions` | `[]SessionInfo` |
-| `POST /api/sessions` `{pid,name}` | `handleCreateSession` | 201 with `SessionInfo` + `output`; on failure, `{error, output}` |
+| `POST /api/sessions` `{pid,name}` | `handleCreateSession` | 201 with `SessionInfo` + `output`; rejects non-game PIDs with 403; on failure, `{error, output}` |
 | `DELETE /api/sessions/{id}` | `handleDeleteSession` | 204 |
 | `POST /api/sessions/{id}/cmd` `{command}` | `handleSessionCmd` | `cmdResp` = `Result` + `alive` + `error`; `parsedList` is non-null only for `list` |
 | `GET /api/cheats[?process=]` | `handleListCheats` | flat `[]Cheat` |
@@ -75,13 +75,13 @@ Error → status mapping lives in `statusFor`: dead=410, timeout=504, busy/deadl
 ## Frontend (`static/index.html`)
 
 - **Global `state`:**
-  - `procs`, `showAll`, `selectedPid` (persisted in `localStorage` as `dm.pid`)
+  - `procs`, `selectedPid` (persisted in `localStorage` as `dm.pid`)
   - `sessions`, `activeId` (persisted as `dm.active`)
   - `per[id]` = `{log, list, busy}`, the per-tab client state
   - `cheats`, `cheatScopeGame`, `view`
 - **Helpers:** `h(tag, attrs, ...kids)` is a DOM builder and must be used instead of `innerHTML`, so nothing renders unescaped. `api(method, path, body)` throws an Error carrying `.status` and `.data`. Notifications go through `toast(msg, kind)`.
-- **Command flow:** `runCmd(cmd, {quiet, noAutoList})` posts to `/cmd`, updates the match count, data type and log, then **auto-runs `list` when 0 < matches ≤ `AUTO_LIST_MAX` (50)**.
-- **Rendering:** `renderAll` → `renderTabs`, `renderHeader` (PID badge), `renderScan` (disables `.scanctl` controls while busy or dead), `renderLog`. Matches are rendered by `renderMatch` (Set → `set idx=val`, ★ → `openCheatDialog`); cheats by `renderCheats` (Write → `writeCheat`).
+- **Command flow:** `runCmd(cmd, {quiet, noAutoList, keepResults})` posts to `/cmd`, updates the match count, data type and log, then **auto-runs `list` when 0 < matches ≤ `AUTO_LIST_MAX` (50)**. `refreshAllResults` and `refreshOneResult` run `update` + `list` to reload updated values for displayed results.
+- **Rendering:** `renderAll` → `renderTabs`, `renderHeader` (PID badge), `renderScan` (disables `.scanctl` controls while busy or dead), `renderLog`. Matches are rendered by `renderMatch` (Set → `set idx=val`, ⟳ → `refreshOneResult`, ★ → `openCheatDialog`); cheats by `renderCheats` (Write → `writeCheat`).
 - **Dialogs:** `<dialog id="newDlg">` (new scan) and `<dialog id="cheatDlg">` (save/edit cheat), both handled in their `close` events.
 - **Scan controls:**
   - Relative scan buttons use `data-cmd` attributes; the console quick buttons use `data-raw`.

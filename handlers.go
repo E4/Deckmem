@@ -19,9 +19,17 @@ import (
 
 // App wires configuration, the session manager and the cheat store to HTTP.
 type App struct {
-	cfg    *Config
-	mgr    *Manager
-	cheats *CheatStore
+	cfg        *Config
+	mgr        *Manager
+	cheats     *CheatStore
+	pidAllowed func(int) bool
+}
+
+func (a *App) isAllowedPID(pid int) bool {
+	if a.pidAllowed != nil {
+		return a.pidAllowed(pid)
+	}
+	return isGamePID(pid)
 }
 
 const (
@@ -167,8 +175,7 @@ func statusFor(err error) int {
 // ---------- processes ----------
 
 func (a *App) handleProcesses(w http.ResponseWriter, r *http.Request) {
-	all := r.URL.Query().Get("all") == "1"
-	procs, err := listProcesses(all)
+	procs, err := listProcesses()
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -202,6 +209,10 @@ func (a *App) handleCreateSession(w http.ResponseWriter, r *http.Request) {
 	}
 	if !pidExists(req.PID) {
 		writeError(w, http.StatusNotFound, fmt.Sprintf("process %d not found", req.PID))
+		return
+	}
+	if !a.isAllowedPID(req.PID) {
+		writeError(w, http.StatusForbidden, fmt.Sprintf("process %d is not an allowed game process", req.PID))
 		return
 	}
 	req.Name = strings.TrimSpace(req.Name)
@@ -325,6 +336,10 @@ func (a *App) handleWriteCheat(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.PID <= 1 || !pidExists(req.PID) {
 		writeError(w, http.StatusBadRequest, "select a running target process first")
+		return
+	}
+	if !a.isAllowedPID(req.PID) {
+		writeError(w, http.StatusForbidden, fmt.Sprintf("process %d is not an allowed game process", req.PID))
 		return
 	}
 	if strings.TrimSpace(req.Value) == "" {
